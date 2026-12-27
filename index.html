@@ -1,0 +1,471 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Duty Calendar</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 18px;
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: #fff;
+}
+
+.container {
+  max-width: 600px;
+  margin: auto;
+}
+
+.header {
+  padding: 22px;
+  border-radius: 22px;
+  background: linear-gradient(135deg,#6754e8,#302b72);
+  margin-bottom: 18px;
+}
+
+.header h1 {
+  margin: 0 0 8px;
+  font-size: 27px;
+}
+
+.header p {
+  color: #d9d5ff;
+  margin: 0;
+}
+
+.card {
+  background: #1c2739;
+  border: 1px solid #2b3950;
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.monthbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.monthbar h2 {
+  font-size: 21px;
+  margin: 0;
+  text-transform: capitalize;
+}
+
+button {
+  background: #6857e8;
+  color: white;
+  border: 0;
+  padding: 11px 15px;
+  border-radius: 11px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #2b3950;
+}
+
+button:active {
+  transform: scale(.97);
+}
+
+.weekdays, .calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.weekdays div {
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+  padding-bottom: 8px;
+}
+
+.day {
+  min-height: 75px;
+  border-radius: 10px;
+  background: #263449;
+  padding: 5px;
+  font-size: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.day.empty {
+  background: transparent;
+  cursor: default;
+}
+
+.day.today {
+  border: 1px solid #a99cff;
+}
+
+.day.selected {
+  background: #3c347d;
+  border: 1px solid #8877ff;
+}
+
+.day .number {
+  font-weight: bold;
+  margin-bottom: 5px;
+}
+
+.person {
+  display: block;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #c9c2ff;
+  overflow-wrap: anywhere;
+}
+
+.day.double .person:nth-child(3) {
+  color: #8ee6bd;
+}
+
+.info {
+  color: #aab7ca;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions button {
+  flex: 1;
+  min-width: 120px;
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.person-tag {
+  background: #2b3950;
+  padding: 9px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  color: #ddd8ff;
+}
+
+.footer {
+  text-align: center;
+  color: #718096;
+  font-size: 12px;
+  padding: 12px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>📅 Duty Calendar</h1>
+    <p>График дежурств команды</p>
+  </div>
+
+  <div class="card">
+    <div class="monthbar">
+      <button class="secondary" onclick="changeMonth(-1)">❮</button>
+      <h2 id="monthTitle"></h2>
+      <button class="secondary" onclick="changeMonth(1)">❯</button>
+    </div>
+
+    <div class="weekdays">
+      <div>ПН</div>
+      <div>ВТ</div>
+      <div>СР</div>
+      <div>ЧТ</div>
+      <div>ПТ</div>
+      <div>СБ</div>
+      <div>ВС</div>
+    </div>
+
+    <div class="calendar" id="calendar"></div>
+
+    <p class="info">
+      Нажми на любой день, чтобы назначить двух дежурных
+      или изменить назначение.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>⚙️ Управление графиком</h3>
+
+    <div class="actions">
+      <button onclick="generate()">🔄 Распределить</button>
+      <button class="secondary" onclick="editPeople()">👥 Участники</button>
+    </div>
+
+    <p class="info">
+      Распределение выполняется по очереди.
+      При повторной генерации график обновляется.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>👥 Наша команда</h3>
+    <div class="people" id="people"></div>
+  </div>
+
+  <div class="footer">
+    Duty Calendar • Team schedule
+  </div>
+
+</div>
+
+<script>
+const defaultPeople = [
+  "Данил",
+  "Влад",
+  "Валера",
+  "Вадим",
+  "Игорь"
+];
+
+let people = JSON.parse(
+  localStorage.getItem("dutyPeople")
+) || defaultPeople;
+
+let currentDate = new Date();
+let selectedDay = null;
+
+let assignments = JSON.parse(
+  localStorage.getItem("dutyAssignments")
+) || {};
+
+function save() {
+  localStorage.setItem(
+    "dutyPeople",
+    JSON.stringify(people)
+  );
+
+  localStorage.setItem(
+    "dutyAssignments",
+    JSON.stringify(assignments)
+  );
+}
+
+function monthKey() {
+  return currentDate.getFullYear() + "-" +
+    String(currentDate.getMonth() + 1).padStart(2, "0");
+}
+
+function dateKey(day) {
+  return monthKey() + "-" +
+    String(day).padStart(2, "0");
+}
+
+function render() {
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+
+  document.getElementById("monthTitle").textContent =
+    currentDate.toLocaleDateString("ru-RU", {
+      month: "long",
+      year: "numeric"
+    });
+
+  const calendar = document.getElementById("calendar");
+  calendar.innerHTML = "";
+
+  const firstDay = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  let offset = firstDay.getDay();
+  offset = offset === 0 ? 6 : offset - 1;
+
+  for (let i = 0; i < offset; i++) {
+    const empty = document.createElement("div");
+    empty.className = "day empty";
+    calendar.appendChild(empty);
+  }
+
+  const today = new Date();
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const key = dateKey(day);
+    const assigned = assignments[key] || [];
+
+    const cell = document.createElement("div");
+    cell.className = "day";
+
+    if (
+      day === today.getDate() &&
+      month === today.getMonth() &&
+      year === today.getFullYear()
+    ) {
+      cell.classList.add("today");
+    }
+
+    if (selectedDay === key) {
+      cell.classList.add("selected");
+    }
+
+    if (assigned.length > 1) {
+      cell.classList.add("double");
+    }
+
+    const number = document.createElement("div");
+    number.className = "number";
+    number.textContent = day;
+    cell.appendChild(number);
+
+    assigned.forEach(name => {
+      const person = document.createElement("span");
+      person.className = "person";
+      person.textContent = "• " + name;
+      cell.appendChild(person);
+    });
+
+    cell.onclick = () => selectDay(key, day);
+
+    calendar.appendChild(cell);
+  }
+
+  renderPeople();
+}
+
+function selectDay(key, day) {
+  selectedDay = key;
+
+  const assigned = assignments[key] || [];
+
+  if (assigned.length === 0) {
+    alert("На этот день пока никто не назначен.");
+    render();
+    return;
+  }
+
+  const choice = confirm(
+    "Дежурные на " + day + " число:\n" +
+    assigned.join(", ") +
+    "\n\nНажми OK, чтобы добавить второго дежурного.\n" +
+    "Нажми Отмена, чтобы изменить назначение."
+  );
+
+  if (choice) {
+    if (assigned.length >= 2) {
+      alert("На этот день уже назначено два человека.");
+    } else {
+      const available = people.filter(
+        p => !assigned.includes(p)
+      );
+
+      const name = prompt(
+        "Кого добавить?\n" + available.join(", ")
+      );
+
+      if (available.includes(name)) {
+        assignments[key].push(name);
+      }
+    }
+  } else {
+    const name = prompt(
+      "Введите имя первого дежурного:\n" +
+      people.join(", "),
+      assigned[0]
+    );
+
+    if (people.includes(name)) {
+      assignments[key] = [name];
+    }
+  }
+
+  save();
+  render();
+}
+
+function changeMonth(direction) {
+  currentDate.setMonth(
+    currentDate.getMonth() + direction
+  );
+
+  selectedDay = null;
+  render();
+}
+
+function generate() {
+  if (people.length === 0) {
+    alert("Сначала добавьте участников команды.");
+    return;
+  }
+
+  if (!confirm("Создать новый график на этот месяц?")) {
+    return;
+  }
+
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const days = new Date(year, month + 1, 0).getDate();
+
+  let start = 0;
+
+  for (let day = 1; day <= days; day++) {
+    assignments[dateKey(day)] = [
+      people[start % people.length]
+    ];
+
+    start++;
+  }
+
+  save();
+  render();
+}
+
+function editPeople() {
+  const text = prompt(
+    "Введите имена участников через запятую:",
+    people.join(", ")
+  );
+
+  if (text === null) return;
+
+  const newPeople = text.split(",")
+    .map(p => p.trim())
+    .filter(p => p.length > 0);
+
+  if (newPeople.length === 0) {
+    alert("Нужно добавить хотя бы одного участника.");
+    return;
+  }
+
+  people = newPeople;
+  save();
+  render();
+}
+
+function renderPeople() {
+  const list = document.getElementById("people");
+  list.innerHTML = "";
+
+  people.forEach(name => {
+    const tag = document.createElement("div");
+    tag.className = "person-tag";
+    tag.textContent = "👤 " + name;
+    list.appendChild(tag);
+  });
+}
+
+render();
+</script>
+
+</body>
+</html>
