@@ -362,11 +362,22 @@ function render() {
     cell.appendChild(number);
 
     assigned.forEach(name => {
-      const person = document.createElement("span");
-      person.className = "person";
-      person.textContent = "• " + name;
-      cell.appendChild(person);
-    });
+  const person = document.createElement("span");
+  person.className = "person";
+
+  const colors = {
+    "Данил": "#67d9ff",
+    "Влад": "#b69cff",
+    "Валера": "#7ee6a8",
+    "Вадим": "#ffb86b",
+    "Игорь": "#ff8fcf"
+  };
+
+  person.style.color = colors[name] || "#c9c2ff";
+  person.textContent = "• " + name;
+
+  cell.appendChild(person);
+});
 
     cell.onclick = () => selectDay(key, day);
     calendar.appendChild(cell);
