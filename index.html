@@ -17,10 +17,7 @@ body {
   color: #fff;
 }
 
-.container {
-  max-width: 600px;
-  margin: auto;
-}
+.container { max-width: 600px; margin: auto; }
 
 .header {
   padding: 22px;
@@ -29,15 +26,8 @@ body {
   margin-bottom: 18px;
 }
 
-.header h1 {
-  margin: 0 0 8px;
-  font-size: 27px;
-}
-
-.header p {
-  color: #d9d5ff;
-  margin: 0;
-}
+.header h1 { margin: 0 0 8px; font-size: 27px; }
+.header p { color: #d9d5ff; margin: 0; }
 
 .card {
   background: #1c2739;
@@ -70,13 +60,7 @@ button {
   cursor: pointer;
 }
 
-button.secondary {
-  background: #2b3950;
-}
-
-button:active {
-  transform: scale(.97);
-}
+button.secondary { background: #2b3950; }
 
 .weekdays, .calendar {
   display: grid;
@@ -89,11 +73,8 @@ button:active {
   color: #94a3b8;
   font-size: 12px;
   padding-bottom: 8px;
-  }
-  
+}
 
-
- 
 .day {
   min-height: 75px;
   min-width: 0;
@@ -109,28 +90,13 @@ button:active {
   flex-direction: column;
   gap: 3px;
 }
-  
-  
 
-.day.empty {
-  background: transparent;
-  cursor: default;
-}
+.day.empty { background: transparent; cursor: default; }
+.day.today { border: 1px solid #a99cff; }
+.day.selected { background: #3c347d; border: 1px solid #8877ff; }
+.day.double .person:nth-child(3) { color: #8ee6bd; }
 
-.day.today {
-  border: 1px solid #a99cff;
-}
-
-.day.selected {
-  background: #3c347d;
-  border: 1px solid #8877ff;
-}
-
-.day .number {
-  font-weight: bold;
-  margin-bottom: 5px;
-}
-
+.day .number { font-weight: bold; margin-bottom: 5px; }
 
 .person {
   display: block;
@@ -144,33 +110,16 @@ button:active {
   text-overflow: ellipsis;
 }
 
-  
-.day.double .person:nth-child(3) {
-  color: #8ee6bd;
-}
-
 .info {
   color: #aab7ca;
   font-size: 13px;
   line-height: 1.6;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button { flex: 1; min-width: 120px; }
 
-.actions button {
-  flex: 1;
-  min-width: 120px;
-}
-
-.people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+.people { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .person-tag {
   background: #2b3950;
@@ -205,34 +154,28 @@ button:active {
     </div>
 
     <div class="weekdays">
-      <div>ПН</div>
-      <div>ВТ</div>
-      <div>СР</div>
-      <div>ЧТ</div>
-      <div>ПТ</div>
-      <div>СБ</div>
-      <div>ВС</div>
+      <div>ПН</div><div>ВТ</div><div>СР</div>
+      <div>ЧТ</div><div>ПТ</div><div>СБ</div><div>ВС</div>
     </div>
 
     <div class="calendar" id="calendar"></div>
 
     <p class="info">
-      Нажми на любой день, чтобы назначить двух дежурных
+      Нажми на любой день, чтобы назначить дежурных
       или изменить назначение.
     </p>
+    <p class="info" id="syncStatus">⏳ Подключение к базе...</p>
   </div>
 
   <div class="card">
     <h3>⚙️ Управление графиком</h3>
-
     <div class="actions">
       <button onclick="generate()">🔄 Распределить</button>
       <button class="secondary" onclick="editPeople()">👥 Участники</button>
     </div>
-
     <p class="info">
       Распределение выполняется по очереди.
-      При повторной генерации график обновляется.
+      График общий для команды.
     </p>
   </div>
 
@@ -241,42 +184,45 @@ button:active {
     <div class="people" id="people"></div>
   </div>
 
-  <div class="footer">
-    Duty Calendar • Team schedule
-  </div>
-
+  <div class="footer">Duty Calendar • Team schedule</div>
 </div>
 
 <script>
-const defaultPeople = [
-  "Данил",
-  "Влад",
-  "Валера",
-  "Вадим",
-  "Игорь"
-];
+const SUPABASE_URL = "https://dlfxdnjeelljmrpjuwnb.supabase.co";
+const SUPABASE_KEY = "sb_publishable_vRa_CcKUYlwlWrEAdoY9Xw_tvFuM39K";
 
-let people = JSON.parse(
-  localStorage.getItem("dutyPeople")
-) || defaultPeople;
+const defaultPeople = ["Данил", "Влад", "Валера", "Вадим", "Игорь"];
 
+let people = defaultPeople.slice();
+let assignments = {};
 let currentDate = new Date();
 let selectedDay = null;
 
-let assignments = JSON.parse(
-  localStorage.getItem("dutyAssignments")
-) || {};
+function setStatus(message) {
+  document.getElementById("syncStatus").textContent = message;
+}
 
-function save() {
-  localStorage.setItem(
-    "dutyPeople",
-    JSON.stringify(people)
-  );
+async function api(table, query = "", method = "GET", body = null) {
+  const url = SUPABASE_URL + "/rest/v1/" + table + query;
 
-  localStorage.setItem(
-    "dutyAssignments",
-    JSON.stringify(assignments)
-  );
+  const response = await fetch(url, {
+    method,
+    headers: {
+      "apikey": SUPABASE_KEY,
+      "Authorization": "Bearer " + SUPABASE_KEY,
+      "Content-Type": "application/json",
+      "Prefer": "return=minimal"
+    },
+    body: body === null ? null : JSON.stringify(body)
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(error);
+  }
+
+  if (response.status === 204 || method !== "GET") return null;
+  return await response.json();
 }
 
 function monthKey() {
@@ -285,8 +231,7 @@ function monthKey() {
 }
 
 function dateKey(day) {
-  return monthKey() + "-" +
-    String(day).padStart(2, "0");
+  return monthKey() + "-" + String(day).padStart(2, "0");
 }
 
 function render() {
@@ -331,13 +276,8 @@ function render() {
       cell.classList.add("today");
     }
 
-    if (selectedDay === key) {
-      cell.classList.add("selected");
-    }
-
-    if (assigned.length > 1) {
-      cell.classList.add("double");
-    }
+    if (selectedDay === key) cell.classList.add("selected");
+    if (assigned.length > 1) cell.classList.add("double");
 
     const number = document.createElement("div");
     number.className = "number";
@@ -352,42 +292,131 @@ function render() {
     });
 
     cell.onclick = () => selectDay(key, day);
-
     calendar.appendChild(cell);
   }
 
   renderPeople();
 }
 
-function selectDay(key, day) {
+function renderPeople() {
+  const list = document.getElementById("people");
+  list.innerHTML = "";
+
+  people.forEach(name => {
+    const tag = document.createElement("div");
+    tag.className = "person-tag";
+    tag.textContent = "👤 " + name;
+    list.appendChild(tag);
+  });
+}
+
+async function loadData() {
+  setStatus("⏳ Загружаем общий график...");
+
+  try {
+    const members = await api("team_members", "?select=name");
+
+    if (members.length === 0) {
+      await api("team_members", "", "POST",
+        defaultPeople.map(name => ({ name }))
+      );
+      people = defaultPeople.slice();
+    } else {
+      people = members.map(item => item.name);
+    }
+
+    const rows = await api("duties", "?select=duty_date,person_name");
+
+    assignments = {};
+
+    rows.forEach(row => {
+      if (!assignments[row.duty_date]) {
+        assignments[row.duty_date] = [];
+      }
+      assignments[row.duty_date].push(row.person_name);
+    });
+
+    render();
+    setStatus("✅ Общий график загружен");
+  } catch (error) {
+    console.error(error);
+    setStatus("❌ Ошибка загрузки. Проверь подключение.");
+    alert("Не удалось загрузить данные из Supabase:\n" + error.message);
+  }
+}
+
+async function saveDate(key) {
+  const names = assignments[key] || [];
+
+  try {
+    await api(
+      "duties",
+      "?duty_date=eq." + key,
+      "DELETE"
+    );
+
+    if (names.length > 0) {
+      await api(
+        "duties",
+        "",
+        "POST",
+        names.map(name => ({
+          duty_date: key,
+          person_name: name
+        }))
+      );
+    }
+
+    setStatus("✅ Изменения сохранены в общей базе");
+  } catch (error) {
+    console.error(error);
+    setStatus("❌ Ошибка сохранения");
+    alert("Не удалось сохранить назначение:\n" + error.message);
+  }
+}
+
+async function selectDay(key, day) {
   selectedDay = key;
 
   const assigned = assignments[key] || [];
 
   if (assigned.length === 0) {
-    alert("На этот день пока никто не назначен.");
-    render();
+    const name = prompt(
+      "Кого назначить дежурным?\n" + people.join(", ")
+    );
+
+    if (people.includes(name)) {
+      assignments[key] = [name];
+
+      const addSecond = confirm("Добавить второго дежурного?");
+      if (addSecond) {
+        const available = people.filter(p => p !== name);
+        const second = prompt("Кого добавить?\n" + available.join(", "));
+
+        if (available.includes(second)) {
+          assignments[key].push(second);
+        }
+      }
+
+      render();
+      await saveDate(key);
+    }
+
     return;
   }
 
   const choice = confirm(
     "Дежурные на " + day + " число:\n" +
     assigned.join(", ") +
-    "\n\nНажми OK, чтобы добавить второго дежурного.\n" +
-    "Нажми Отмена, чтобы изменить назначение."
+    "\n\nOK — добавить второго.\nОтмена — изменить назначение."
   );
 
   if (choice) {
     if (assigned.length >= 2) {
       alert("На этот день уже назначено два человека.");
     } else {
-      const available = people.filter(
-        p => !assigned.includes(p)
-      );
-
-      const name = prompt(
-        "Кого добавить?\n" + available.join(", ")
-      );
+      const available = people.filter(p => !assigned.includes(p));
+      const name = prompt("Кого добавить?\n" + available.join(", "));
 
       if (available.includes(name)) {
         assignments[key].push(name);
@@ -395,8 +424,7 @@ function selectDay(key, day) {
     }
   } else {
     const name = prompt(
-      "Введите имя первого дежурного:\n" +
-      people.join(", "),
+      "Введите имя первого дежурного:\n" + people.join(", "),
       assigned[0]
     );
 
@@ -405,48 +433,63 @@ function selectDay(key, day) {
     }
   }
 
-  save();
   render();
+  await saveDate(key);
 }
 
 function changeMonth(direction) {
-  currentDate.setMonth(
-    currentDate.getMonth() + direction
-  );
-
+  currentDate.setMonth(currentDate.getMonth() + direction);
   selectedDay = null;
   render();
 }
 
-function generate() {
+async function generate() {
   if (people.length === 0) {
     alert("Сначала добавьте участников команды.");
     return;
   }
 
-  if (!confirm("Создать новый график на этот месяц?")) {
-    return;
-  }
+  if (!confirm("Создать новый график на этот месяц?")) return;
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
   const days = new Date(year, month + 1, 0).getDate();
 
-  let start = 0;
+  const startDate = year + "-" +
+    String(month + 1).padStart(2, "0") + "-01";
 
+  const endDate = dateKey(days);
+
+  const newRows = [];
   for (let day = 1; day <= days; day++) {
-    assignments[dateKey(day)] = [
-      people[start % people.length]
-    ];
+    const key = dateKey(day);
+    const name = people[(day - 1) % people.length];
 
-    start++;
+    assignments[key] = [name];
+    newRows.push({ duty_date: key, person_name: name });
   }
 
-  save();
   render();
+  setStatus("⏳ Сохраняем новый график...");
+
+  try {
+    await api(
+      "duties",
+      "?duty_date=gte." + startDate + "&duty_date=lte." + endDate,
+      "DELETE"
+    );
+
+    await api("duties", "", "POST", newRows);
+
+    setStatus("✅ График месяца сохранён");
+  } catch (error) {
+    console.error(error);
+    setStatus("❌ Ошибка сохранения графика");
+    alert("Ошибка:\n" + error.message);
+  }
 }
 
-function editPeople() {
+async function editPeople() {
   const text = prompt(
     "Введите имена участников через запятую:",
     people.join(", ")
@@ -464,23 +507,28 @@ function editPeople() {
   }
 
   people = newPeople;
-  save();
   render();
+  setStatus("⏳ Сохраняем участников...");
+
+  try {
+    await api("team_members", "?name=not.is.null", "DELETE");
+
+    await api(
+      "team_members",
+      "",
+      "POST",
+      people.map(name => ({ name }))
+    );
+
+    setStatus("✅ Список команды сохранён");
+  } catch (error) {
+    console.error(error);
+    setStatus("❌ Ошибка сохранения участников");
+    alert("Ошибка:\n" + error.message);
+  }
 }
 
-function renderPeople() {
-  const list = document.getElementById("people");
-  list.innerHTML = "";
-
-  people.forEach(name => {
-    const tag = document.createElement("div");
-    tag.className = "person-tag";
-    tag.textContent = "👤 " + name;
-    list.appendChild(tag);
-  });
-}
-
-render();
+loadData();
 </script>
 
 </body>
